@@ -1155,7 +1155,7 @@ pub async fn run(cli: Cli, token: Option<SecretString>) -> anyhow::Result<Verdic
     {
         let document = result::schema()?;
         let mut stdout = std::io::stdout().lock();
-        writeln!(stdout, "{}", serde_json::to_string_pretty(&document)?)?;
+        writeln!(stdout, "{}", tools::pretty(&document)?)?;
         return Ok(Verdict::Done);
     }
     match &cli.command {
@@ -1489,7 +1489,7 @@ pub async fn run(cli: Cli, token: Option<SecretString>) -> anyhow::Result<Verdic
             let (raw, stopped) = api.stop_review(args.review_id).await?;
             let mut stdout = std::io::stdout().lock();
             if args.json {
-                writeln!(stdout, "{}", serde_json::to_string(&raw)?)?;
+                writeln!(stdout, "{}", tools::compact(&raw)?)?;
             } else {
                 writeln!(stdout, "Stopped review {}.", stopped.review_id)?;
             }
@@ -2291,11 +2291,9 @@ async fn status(
         {
             let mut stdout = std::io::stdout().lock();
             if json {
-                serde_json::to_writer_pretty(
-                    &mut stdout,
-                    &serde_json::json!({ "signed_in": false, "console": http.origin().to_string() }),
-                )?;
-                writeln!(stdout)?;
+                let signed_out =
+                    serde_json::json!({ "signed_in": false, "console": http.origin().to_string() });
+                writeln!(stdout, "{}", tools::pretty(&signed_out)?)?;
             } else {
                 let program = init::current_program();
                 let lines = signed_out_lines(&program, http.origin(), org, ca_cert);
@@ -2310,8 +2308,7 @@ async fn status(
     let mut stdout = std::io::stdout().lock();
     match view {
         StatusView::Json => {
-            serde_json::to_writer_pretty(&mut stdout, &report)?;
-            writeln!(stdout)?;
+            writeln!(stdout, "{}", tools::pretty(&report)?)?;
         }
         StatusView::Terminal => writeln!(stdout, "{}", status_lines(&report).join("\n"))?,
         StatusView::Pipe => writeln!(stdout, "{}", piped_status_lines(&report).join("\n"))?,
@@ -3198,7 +3195,7 @@ async fn finish(
             if let Some(warning) = model_warning {
                 acknowledgment["model_warning"] = serde_json::to_value(warning)?;
             }
-            writeln!(stdout, "{}", serde_json::to_string_pretty(&acknowledgment)?)?;
+            writeln!(stdout, "{}", tools::pretty(&acknowledgment)?)?;
         } else {
             writeln!(stdout, "{url}")?;
         }
@@ -3744,7 +3741,7 @@ async fn write_sarif(
         api.organization_id(),
         api.review_url(review_id).as_str(),
     )?;
-    tokio::fs::write(path, serde_json::to_vec_pretty(&document)?)
+    tokio::fs::write(path, tools::pretty(&document)?)
         .await
         .with_context(|| format!("could not write SARIF to {}", path.display()))
 }
@@ -3856,7 +3853,7 @@ fn print_audit(
                 "review_url": url.as_str(),
                 "review": raw,
             });
-            writeln!(stdout, "{}", serde_json::to_string_pretty(&document)?)?;
+            writeln!(stdout, "{}", tools::pretty(&document)?)?;
         }
         OutputFormat::Editor => {
             let document =
@@ -3891,7 +3888,7 @@ fn print_review(
                 "review_url": api.review_url(detail.id).as_str(),
                 "review": raw,
             });
-            writeln!(stdout, "{}", serde_json::to_string_pretty(&document)?)?;
+            writeln!(stdout, "{}", tools::pretty(&document)?)?;
         }
         OutputFormat::Editor => {
             let url = api.review_url(detail.id);
@@ -3905,7 +3902,7 @@ fn print_review(
                 api.organization_id(),
                 api.review_url(requested_review).as_str(),
             )?;
-            writeln!(stdout, "{}", serde_json::to_string_pretty(&document)?)?;
+            writeln!(stdout, "{}", tools::pretty(&document)?)?;
         }
         OutputFormat::Text => {
             write!(
